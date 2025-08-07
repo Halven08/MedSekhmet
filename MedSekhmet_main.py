@@ -49,71 +49,167 @@ class MedSekhmet:
         # Create GUI elements
         self._setup_gui()
 
+    def save_regions(self, image_shape: tuple[int, int]) -> None:
+        """Public method to save the currently selected regions to a JSON file."""
+        self._save_regions(image_shape)
+
+    def load_saved_regions(self, current_shape: tuple[int, int]) -> list[dict[str, int]]:
+        """Public method to load saved regions from the JSON file if the image shape matches."""
+        return self._load_saved_regions(current_shape)
+
     def _setup_material_style(self):
-        """Apply Material-inspired style to ttk widgets."""
+        """Apply advanced Material-inspired style to ttk widgets."""
         style = ttk.Style(self.root)
         if HAS_THEMES:
             # Theme already set by ThemedTk
             pass
         else:
-            # Fallback: set colors manually
             style.theme_use("clam")
-        # Material-inspired colors
+        # Material-inspired palette
         primary = "#1976D2"
+        secondary = "#424242"
         accent = "#FFC107"
         bg = "#FAFAFA"
         fg = "#212121"
+        error = "#D32F2F"
+        # Global font
+        default_font = ("Segoe UI", 11)
+        bold_font = ("Segoe UI", 11, "bold")
+        self.root.option_add("*Font", default_font)
+        self.root.option_add("*TCombobox*Listbox.font", default_font)
+        # Button style
         style.configure("TButton",
-                        font=("Segoe UI", 11, "bold"),
-                        padding=8,
+                        font=bold_font,
+                        padding=(14, 8),
                         background=primary,
                         foreground="white",
-                        borderwidth=0)
+                        borderwidth=0,
+                        relief="flat")
         style.map("TButton",
-                  background=[("active", "#1565C0"), ("pressed", "#0D47A1")])
+                  background=[("active", "#1565C0"), ("pressed", "#0D47A1"), ("disabled", "#B0BEC5")],
+                  foreground=[("disabled", "#ECECEC")])
+        # Secondary button style
+        style.configure("Secondary.TButton",
+                        font=bold_font,
+                        padding=(14, 8),
+                        background=secondary,
+                        foreground="white",
+                        borderwidth=0,
+                        relief="flat")
+        style.map("Secondary.TButton",
+                  background=[("active", "#212121"), ("pressed", "#000000"), ("disabled", "#BDBDBD")],
+                  foreground=[("disabled", "#ECECEC")])
+        # Accent button style
+        style.configure("Accent.TButton",
+                        font=bold_font,
+                        padding=(14, 8),
+                        background=accent,
+                        foreground=fg,
+                        borderwidth=0,
+                        relief="flat")
+        style.map("Accent.TButton",
+                  background=[("active", "#FFA000"), ("pressed", "#FF6F00"), ("disabled", "#FFE082")],
+                  foreground=[("disabled", "#757575")])
+        # Label style
         style.configure("TLabel",
-                        font=("Segoe UI", 11),
+                        font=default_font,
                         background=bg,
-                        foreground=fg)
+                        foreground=fg,
+                        padding=(2, 2))
+        # Prominent metrics label style
+        style.configure("Metrics.TLabel",
+                        font=("Segoe UI", 14, "bold"),
+                        background="#1976D2",
+                        foreground="#FFFFFF",
+                        padding=(8, 8),
+                        borderwidth=2,
+                        relief="groove")
+        style.configure("Title.TLabel",
+                        font=("Segoe UI", 16, "bold"),
+                        background=bg,
+                        foreground=primary,
+                        padding=(4, 8))
+        style.configure("Subtitle.TLabel",
+                        font=("Segoe UI", 12, "bold"),
+                        background=bg,
+                        foreground=secondary,
+                        padding=(2, 4))
+        # Frame style
         style.configure("TFrame", background=bg)
+        # Shadow simulation for frames (simulate with border)
+        style.configure("Card.TFrame", background=bg, borderwidth=2, relief="groove")
+        # Entry style
+        style.configure("TEntry",
+                        font=default_font,
+                        fieldbackground="#F5F5F5",
+                        borderwidth=1,
+                        relief="flat")
+        # Set root background
         self.root.configure(bg=bg)
+        # Set focus/hover effects for buttons
+        style.map("TButton",
+                  relief=[("active", "groove"), ("!active", "flat")])
+        # Add hover effect for labels (simulate underline)
+        style.map("TLabel",
+                  foreground=[("active", primary)])
 
     def _setup_gui(self) -> None:
-        """Set up the GUI components and event bindings."""
-        button_frame = ttk.Frame(self.root, style="TFrame")
-        button_frame.pack(pady=10, padx=10, fill=tk.X)
+        """Set up the GUI components and event bindings with enhanced Material styling."""
+        # Title
+        title = ttk.Label(self.root, text="MedSekhmet SNR/CNR Analyzer", style="Title.TLabel", anchor="center")
+        title.pack(pady=(16, 0), padx=10, fill=tk.X)
 
+        # Card frame for buttons
+        button_card = ttk.Frame(self.root, style="Card.TFrame")
+        button_card.pack(pady=16, padx=16, fill=tk.X)
+
+        # Button icons (using Unicode emoji for cross-platform)
+        img_icon = "🖼️"
+        dicom_icon = "📄"
+        region_icon = "➕"
+        clear_icon = "🗑️"
+        copy_icon = "📋"
+
+        # Button row
         self.load_image_button = ttk.Button(
-            button_frame, text="Load Image (JPEG/PNG)", command=self.load_standard_image, style="TButton"
+            button_card, text=f"{img_icon} Load Image", command=self.load_standard_image, style="TButton"
         )
-        self.load_image_button.pack(side=tk.LEFT, padx=8, ipadx=4, ipady=2)
+        self.load_image_button.pack(side=tk.LEFT, padx=10, ipadx=6, ipady=4)
 
         self.load_dicom_button = ttk.Button(
-            button_frame, text="Load DICOM", command=self.load_dicom_image, style="TButton"
+            button_card, text=f"{dicom_icon} Load DICOM", command=self.load_dicom_image, style="Secondary.TButton"
         )
-        self.load_dicom_button.pack(side=tk.LEFT, padx=8, ipadx=4, ipady=2)
+        self.load_dicom_button.pack(side=tk.LEFT, padx=10, ipadx=6, ipady=4)
 
         self.manual_region_button = ttk.Button(
-            button_frame, text="Add Manual Region", command=self.add_manual_region, style="TButton"
+            button_card, text=f"{region_icon} Add Region", command=self.add_manual_region, style="Accent.TButton"
         )
-        self.manual_region_button.pack(side=tk.LEFT, padx=8, ipadx=4, ipady=2)
+        self.manual_region_button.pack(side=tk.LEFT, padx=10, ipadx=6, ipady=4)
 
         self.clear_button = ttk.Button(
-            button_frame, text="Clear Regions", command=self.clear_regions, style="TButton"
+            button_card, text=f"{clear_icon} Clear", command=self.clear_regions, style="Secondary.TButton"
         )
-        self.clear_button.pack(side=tk.LEFT, padx=8, ipadx=4, ipady=2)
+        self.clear_button.pack(side=tk.LEFT, padx=10, ipadx=6, ipady=4)
 
         self.copy_button = ttk.Button(
-            button_frame, text="Copy to clipboard!", command=self.copy_metrics_to_clipboard, style="TButton"
+            button_card, text=f"{copy_icon} Copy Metrics", command=self.copy_metrics_to_clipboard, style="Accent.TButton"
         )
-        self.copy_button.pack(side=tk.LEFT, padx=8, ipadx=4, ipady=2)
+        self.copy_button.pack(side=tk.LEFT, padx=10, ipadx=6, ipady=4)
+
+        # Subtitle
+        subtitle = ttk.Label(self.root, text="Select or draw two regions to analyze SNR and CNR.", style="Subtitle.TLabel", anchor="center")
+        subtitle.pack(pady=(8, 0), padx=10, fill=tk.X)
+
+        # Card frame for image and metrics
+        image_card = ttk.Frame(self.root, style="Card.TFrame")
+        image_card.pack(pady=10, padx=16, fill=tk.BOTH, expand=True)
 
         self.fig, self.ax = plt.subplots(figsize=(8, 8))
-        self.canvas = FigureCanvasTkAgg(self.fig, master=self.root)
-        self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+        self.canvas = FigureCanvasTkAgg(self.fig, master=image_card)
+        self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True, padx=8, pady=8)
 
-        self.metrics_label = ttk.Label(self.root, text="", style="TLabel", anchor="w", justify=tk.LEFT)
-        self.metrics_label.pack(fill=tk.X, padx=16, pady=10)
+        self.metrics_label = ttk.Label(image_card, text="", style="Metrics.TLabel", anchor="w", justify=tk.LEFT)
+        self.metrics_label.pack(fill=tk.X, padx=12, pady=(8, 12))
 
         self.canvas.mpl_connect('button_press_event', self._on_press)
         self.canvas.mpl_connect('button_release_event', self._on_release)

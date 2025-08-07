@@ -10,24 +10,38 @@ import json
 import os
 
 class ImageAnalyzer:
-    def __init__(self, root):
+    """
+    GUI application for analyzing SNR and CNR in medical images (JPEG/PNG/DICOM).
+    Allows users to load images, select regions of interest, and compute SNR/CNR metrics.
+    """
+
+    def __init__(self, root: tk.Tk) -> None:
+        """
+        Initialize the ImageAnalyzer application.
+
+        Args:
+            root (tk.Tk): The root Tkinter window.
+        """
         self.root = root
-        self.root.title("Image SNR/CNR Analyzer")
-        
+        self.root.title("MedSekhmet SNR/CNR Analyzer")
+
         # Initialize variables
-        self.image_data = None
-        self.selected_regions = []
-        self.current_rectangle = None
-        self.selecting = False
-        self.rect_start = None
+        self.image_data: np.ndarray | None = None
+        self.selected_regions: list[dict[str, int]] = []
+        self.current_rectangle: Rectangle | None = None
+        self.selecting: bool = False
+        self.rect_start: tuple[float, float] | None = None
         
         # Persistent regions file
-        self.regions_file = 'saved_regions.json'
+        self.regions_file: str = 'saved_regions.json'
         
         # Create GUI elements
         self.setup_gui()
         
-    def setup_gui(self):
+    def setup_gui(self) -> None:
+        """
+        Set up the GUI components and event bindings.
+        """
         # Frame for buttons
         button_frame = tk.Frame(self.root)
         button_frame.pack(pady=5)
@@ -53,12 +67,21 @@ class ImageAnalyzer:
         self.canvas = FigureCanvasTkAgg(self.fig, master=self.root)
         self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
         
-        # Bind mouse events
+        # Bind mouse events for region selection
         self.canvas.mpl_connect('button_press_event', self.on_press)
         self.canvas.mpl_connect('button_release_event', self.on_release)
         self.canvas.mpl_connect('motion_notify_event', self.on_motion)
         
-    def is_dicom_file(self, file_path):
+    def is_dicom_file(self, file_path: str) -> bool:
+        """
+        Check if a file is a valid DICOM file by inspecting its header.
+
+        Args:
+            file_path (str): Path to the file.
+
+        Returns:
+            bool: True if the file is a DICOM file, False otherwise.
+        """
         try:
             with open(file_path, 'rb') as f:
                 header = f.read(132)
@@ -66,8 +89,13 @@ class ImageAnalyzer:
         except Exception:
             return False
     
-    def save_regions(self, image_shape):
-        # Save regions with corresponding image shape
+    def save_regions(self, image_shape: tuple[int, int]) -> None:
+        """
+        Save the currently selected regions to a JSON file, along with the image shape.
+
+        Args:
+            image_shape (tuple[int, int]): Shape of the current image.
+        """
         regions_data = {
             'shape': list(image_shape),
             'regions': self.selected_regions
@@ -76,7 +104,16 @@ class ImageAnalyzer:
         with open(self.regions_file, 'w') as f:
             json.dump(regions_data, f)
     
-    def load_saved_regions(self, current_shape):
+    def load_saved_regions(self, current_shape: tuple[int, int]) -> list[dict[str, int]]:
+        """
+        Load saved regions from the JSON file if the image shape matches.
+
+        Args:
+            current_shape (tuple[int, int]): Shape of the current image.
+
+        Returns:
+            list[dict[str, int]]: List of region dictionaries, or empty list if not found/mismatched.
+        """
         if not os.path.exists(self.regions_file):
             return []
         
@@ -89,7 +126,11 @@ class ImageAnalyzer:
         
         return []
     
-    def load_standard_image(self):
+    def load_standard_image(self) -> None:
+        """
+        Load a standard image (JPEG/PNG), convert to grayscale, and display it.
+        Also attempts to load any saved regions for the image shape.
+        """
         file_path = filedialog.askopenfilename(
             filetypes=[("Image files", "*.jpg *.jpeg *.png")])
         
@@ -109,7 +150,11 @@ class ImageAnalyzer:
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load image: {str(e)}")
     
-    def load_dicom_image(self):
+    def load_dicom_image(self) -> None:
+        """
+        Load a DICOM image, extract its pixel array, and display it.
+        Also attempts to load any saved regions for the image shape.
+        """
         file_path = filedialog.askopenfilename(
             filetypes=[("All Files", "*.*")])
         
@@ -134,7 +179,11 @@ class ImageAnalyzer:
         except Exception as e:
             messagebox.showerror("Error", f"Failed to load DICOM image: {str(e)}")
     
-    def add_manual_region(self):
+    def add_manual_region(self) -> None:
+        """
+        Prompt the user to manually enter coordinates and size for a new region,
+        add it to the selected regions, and update the display.
+        """
         if self.image_data is None:
             messagebox.showwarning("Warning", "Load an image first")
             return
@@ -156,7 +205,7 @@ class ImageAnalyzer:
         if height is None:
             return
         
-        # Create region
+        # Create region dictionary
         new_region = {
             'x': x,
             'y': y,
@@ -172,14 +221,17 @@ class ImageAnalyzer:
         # Redisplay to show new region
         self.display_image()
             
-    def display_image(self):
+    def display_image(self) -> None:
+        """
+        Display the current image and overlay all selected regions as rectangles.
+        """
         self.ax.clear()
         self.ax.imshow(self.image_data, cmap='gray')
         
         # Redraw saved regions
         for region in self.selected_regions:
             rect = Rectangle(
-                (region['x'], region['y']), 
+                (region['x'], region['y']),
                 region['width'], region['height'],
                 fill=False, edgecolor='red'
             )
@@ -187,20 +239,27 @@ class ImageAnalyzer:
         
         self.canvas.draw()
         
-    def on_press(self, event):
+    def on_press(self, event) -> None:
+        """
+        Handle mouse press event for starting region selection.
+        """
         if event.inaxes != self.ax:
             return
             
         self.selecting = True
         self.rect_start = (event.xdata, event.ydata)
         
-    def on_motion(self, event):
+    def on_motion(self, event) -> None:
+        """
+        Handle mouse motion event for updating the selection rectangle.
+        """
         if not self.selecting or event.inaxes != self.ax:
             return
             
         if self.current_rectangle:
             self.current_rectangle.remove()
             
+        # Calculate width and height based on mouse movement
         width = event.xdata - self.rect_start[0]
         height = event.ydata - self.rect_start[1]
         
@@ -210,7 +269,10 @@ class ImageAnalyzer:
         self.ax.add_patch(self.current_rectangle)
         self.canvas.draw()
         
-    def on_release(self, event):
+    def on_release(self, event) -> None:
+        """
+        Handle mouse release event to finalize and save the selected region.
+        """
         if not self.selecting or event.inaxes != self.ax:
             return
             
@@ -231,7 +293,10 @@ class ImageAnalyzer:
             # Redisplay to show new region
             self.display_image()
             
-    def clear_regions(self):
+    def clear_regions(self) -> None:
+        """
+        Clear all selected regions and remove the saved regions file.
+        """
         self.selected_regions = []
         
         # Remove saved regions file
@@ -240,7 +305,13 @@ class ImageAnalyzer:
         
         self.display_image()
         
-    def calculate_metrics(self):
+    def calculate_metrics(self) -> None:
+        """
+        Calculate and display SNR for the first two selected regions and their CNR.
+
+        SNR is computed as mean/sd for each region.
+        CNR is computed as the absolute difference of means divided by the pooled standard deviation.
+        """
         if len(self.selected_regions) < 2:
             messagebox.showwarning("Warning", "Please select at least two regions")
             return
@@ -277,7 +348,10 @@ class ImageAnalyzer:
             f"Region 2 SNR: {snr2:.2f}\n"
             f"CNR between regions: {cnr:.2f}")
 
-def main():
+def main() -> None:
+    """
+    Entry point for the application.
+    """
     root = tk.Tk()
     app = ImageAnalyzer(root)
     root.mainloop()

@@ -213,16 +213,32 @@ class MedSekhmet:
         """Handle mouse motion event for updating the selection rectangle."""
         if not self.selecting or event.inaxes != self.ax:
             return
+        # Only update the rectangle patch, avoid full redraw
         if self.current_rectangle:
-            self.current_rectangle.remove()
-        width = event.xdata - self.rect_start[0]
-        height = event.ydata - self.rect_start[1]
-        self.current_rectangle = Rectangle(
-            self.rect_start, width, height,
-            fill=False, edgecolor='red'
-        )
-        self.ax.add_patch(self.current_rectangle)
-        self.canvas.draw()
+            try:
+                self.current_rectangle.set_width(event.xdata - self.rect_start[0])
+                self.current_rectangle.set_height(event.ydata - self.rect_start[1])
+                self.current_rectangle.set_xy(self.rect_start)
+            except Exception:
+                # If patch is invalid, remove and recreate
+                self.current_rectangle.remove()
+                self.current_rectangle = Rectangle(
+                    self.rect_start,
+                    event.xdata - self.rect_start[0],
+                    event.ydata - self.rect_start[1],
+                    fill=False, edgecolor='red'
+                )
+                self.ax.add_patch(self.current_rectangle)
+        else:
+            self.current_rectangle = Rectangle(
+                self.rect_start,
+                event.xdata - self.rect_start[0],
+                event.ydata - self.rect_start[1],
+                fill=False, edgecolor='red'
+            )
+            self.ax.add_patch(self.current_rectangle)
+        # Use draw_idle for non-blocking, batched redraw
+        self.canvas.draw_idle()
 
     def _on_release(self, event) -> None:
         """Handle mouse release event to finalize and save the selected region."""
@@ -234,7 +250,7 @@ class MedSekhmet:
             if self.current_rectangle:
                 self.current_rectangle.remove()
                 self.current_rectangle = None
-            self.canvas.draw()
+            # self.canvas.draw()  # replaced with draw_idle above
             return
         self.selecting = False
         if self.current_rectangle:

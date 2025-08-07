@@ -4,7 +4,14 @@ import numpy as np
 import pydicom
 from PIL import Image
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog
+from tkinter import filedialog, messagebox, simpledialog, ttk
+
+# Try to import ttkthemes for Material-like appearance
+try:
+    from ttkthemes import ThemedTk
+    HAS_THEMES = True
+except ImportError:
+    HAS_THEMES = False
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.patches import Rectangle
@@ -19,12 +26,15 @@ class MedSekhmet:
     def __init__(self, root: tk.Tk) -> None:
         """
         Initialize the MedSekhmet application.
-
-        Args:
-            root (tk.Tk): The root Tkinter window.
         """
         self.root = root
+        if HAS_THEMES and isinstance(self.root, tk.Tk):
+            # Re-initialize root as ThemedTk for Material look
+            self.root.destroy()
+            self.root = ThemedTk(theme="arc")  # 'arc' is Material-like
         self.root.title("MedSekhmet SNR/CNR Analyzer")
+        self._setup_material_style()
+
 
         # Initialize variables
         self.image_data: np.ndarray | None = None
@@ -39,42 +49,71 @@ class MedSekhmet:
         # Create GUI elements
         self._setup_gui()
 
+    def _setup_material_style(self):
+        """Apply Material-inspired style to ttk widgets."""
+        style = ttk.Style(self.root)
+        if HAS_THEMES:
+            # Theme already set by ThemedTk
+            pass
+        else:
+            # Fallback: set colors manually
+            style.theme_use("clam")
+        # Material-inspired colors
+        primary = "#1976D2"
+        accent = "#FFC107"
+        bg = "#FAFAFA"
+        fg = "#212121"
+        style.configure("TButton",
+                        font=("Segoe UI", 11, "bold"),
+                        padding=8,
+                        background=primary,
+                        foreground="white",
+                        borderwidth=0)
+        style.map("TButton",
+                  background=[("active", "#1565C0"), ("pressed", "#0D47A1")])
+        style.configure("TLabel",
+                        font=("Segoe UI", 11),
+                        background=bg,
+                        foreground=fg)
+        style.configure("TFrame", background=bg)
+        self.root.configure(bg=bg)
+
     def _setup_gui(self) -> None:
         """Set up the GUI components and event bindings."""
-        button_frame = tk.Frame(self.root)
-        button_frame.pack(pady=5)
+        button_frame = ttk.Frame(self.root, style="TFrame")
+        button_frame.pack(pady=10, padx=10, fill=tk.X)
 
-        self.load_image_button = tk.Button(
-            button_frame, text="Load Image (JPEG/PNG)", command=self.load_standard_image
+        self.load_image_button = ttk.Button(
+            button_frame, text="Load Image (JPEG/PNG)", command=self.load_standard_image, style="TButton"
         )
-        self.load_image_button.pack(side=tk.LEFT, padx=5)
+        self.load_image_button.pack(side=tk.LEFT, padx=8, ipadx=4, ipady=2)
 
-        self.load_dicom_button = tk.Button(
-            button_frame, text="Load DICOM", command=self.load_dicom_image
+        self.load_dicom_button = ttk.Button(
+            button_frame, text="Load DICOM", command=self.load_dicom_image, style="TButton"
         )
-        self.load_dicom_button.pack(side=tk.LEFT, padx=5)
+        self.load_dicom_button.pack(side=tk.LEFT, padx=8, ipadx=4, ipady=2)
 
-        self.manual_region_button = tk.Button(
-            button_frame, text="Add Manual Region", command=self.add_manual_region
+        self.manual_region_button = ttk.Button(
+            button_frame, text="Add Manual Region", command=self.add_manual_region, style="TButton"
         )
-        self.manual_region_button.pack(side=tk.LEFT, padx=5)
+        self.manual_region_button.pack(side=tk.LEFT, padx=8, ipadx=4, ipady=2)
 
-        self.clear_button = tk.Button(
-            button_frame, text="Clear Regions", command=self.clear_regions
+        self.clear_button = ttk.Button(
+            button_frame, text="Clear Regions", command=self.clear_regions, style="TButton"
         )
-        self.clear_button.pack(side=tk.LEFT, padx=5)
+        self.clear_button.pack(side=tk.LEFT, padx=8, ipadx=4, ipady=2)
 
-        self.copy_button = tk.Button(
-            button_frame, text="Copy to clipboard!", command=self.copy_metrics_to_clipboard
+        self.copy_button = ttk.Button(
+            button_frame, text="Copy to clipboard!", command=self.copy_metrics_to_clipboard, style="TButton"
         )
-        self.copy_button.pack(side=tk.LEFT, padx=5)
+        self.copy_button.pack(side=tk.LEFT, padx=8, ipadx=4, ipady=2)
 
         self.fig, self.ax = plt.subplots(figsize=(8, 8))
         self.canvas = FigureCanvasTkAgg(self.fig, master=self.root)
         self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 
-        self.metrics_label = tk.Label(self.root, text="", font=("Arial", 12), justify=tk.LEFT, anchor="w")
-        self.metrics_label.pack(fill=tk.X, padx=10, pady=5)
+        self.metrics_label = ttk.Label(self.root, text="", style="TLabel", anchor="w", justify=tk.LEFT)
+        self.metrics_label.pack(fill=tk.X, padx=16, pady=10)
 
         self.canvas.mpl_connect('button_press_event', self._on_press)
         self.canvas.mpl_connect('button_release_event', self._on_release)
@@ -337,7 +376,11 @@ class MedSekhmet:
 
 def main() -> None:
     """Entry point for the application."""
-    root = tk.Tk()
+    # Use ThemedTk if available for Material look
+    if HAS_THEMES:
+        root = ThemedTk(theme="arc")
+    else:
+        root = tk.Tk()
     app = MedSekhmet(root)
     root.mainloop()
 

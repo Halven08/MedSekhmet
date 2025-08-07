@@ -64,14 +64,17 @@ class MedSekhmet:
         )
         self.clear_button.pack(side=tk.LEFT, padx=5)
 
-        self.calculate_button = tk.Button(
-            button_frame, text="Calculate SNR/CNR", command=self.calculate_metrics
+        self.copy_button = tk.Button(
+            button_frame, text="Copy to clipboard!", command=self.copy_metrics_to_clipboard
         )
-        self.calculate_button.pack(side=tk.LEFT, padx=5)
+        self.copy_button.pack(side=tk.LEFT, padx=5)
 
         self.fig, self.ax = plt.subplots(figsize=(8, 8))
         self.canvas = FigureCanvasTkAgg(self.fig, master=self.root)
         self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+        self.metrics_label = tk.Label(self.root, text="", font=("Arial", 12), justify=tk.LEFT, anchor="w")
+        self.metrics_label.pack(fill=tk.X, padx=10, pady=5)
 
         self.canvas.mpl_connect('button_press_event', self._on_press)
         self.canvas.mpl_connect('button_release_event', self._on_release)
@@ -201,6 +204,7 @@ class MedSekhmet:
             self.ax.add_patch(rect)
 
         self.canvas.draw()
+        self.update_metrics_display()
 
     def _on_press(self, event) -> None:
         """Handle mouse press event for starting region selection."""
@@ -264,6 +268,7 @@ class MedSekhmet:
             self.current_rectangle = None
             self._save_regions(self.image_data.shape)
             self.display_image()
+            self.update_metrics_display()
 
     def clear_regions(self) -> None:
         """Clear all selected regions and remove the saved regions file."""
@@ -271,17 +276,15 @@ class MedSekhmet:
         if os.path.exists(self.regions_file):
             os.remove(self.regions_file)
         self.display_image()
+        self.update_metrics_display()
 
-    def calculate_metrics(self) -> None:
+    def calculate_metrics(self):
         """
-        Calculate and display SNR for the first two selected regions and their CNR.
-
-        SNR is computed as mean/sd for each region.
-        CNR is computed as the absolute difference of means divided by the pooled standard deviation.
+        Calculate SNR for the first two selected regions and their CNR.
+        Returns a tuple: (snr1, snr2, cnr), or (None, None, None) if not enough regions.
         """
-        if len(self.selected_regions) < 2:
-            messagebox.showwarning("Warning", "Please select at least two regions")
-            return
+        if self.image_data is None or len(self.selected_regions) < 2:
+            return (None, None, None)
 
         region1, region2 = self.selected_regions[:2]
 
@@ -303,13 +306,34 @@ class MedSekhmet:
         pooled_std = np.sqrt((noise1 ** 2 + noise2 ** 2) / 2)
         cnr = abs(signal1 - signal2) / pooled_std if pooled_std != 0 else 0
 
-        messagebox.showinfo(
-            "Results",
-            f"Region 1 SNR: {snr1:.2f}\n"
-            f"Region 2 SNR: {snr2:.2f}\n"
-            f"CNR between regions: {cnr:.2f}"
-        )
+        return (snr1, snr2, cnr)
+    def update_metrics_display(self) -> None:
+        """
+        Update the SNR/CNR display label with the current metrics.
+        """
+        snr1, snr2, cnr = self.calculate_metrics()
+        if snr1 is None or snr2 is None or cnr is None:
+            self.metrics_label.config(
+                text="Select two regions to calculate SNR and CNR."
+            )
+        else:
+            self.metrics_label.config(
+                text=f"SNR1: {snr1:.2f}    SNR2: {snr2:.2f}    CNR: {cnr:.2f}"
+            )
 
+
+    def copy_metrics_to_clipboard(self) -> None:
+        """
+        Copy the currently displayed SNR/CNR metrics to the clipboard.
+        """
+        metrics_text = self.metrics_label.cget("text")
+        if not metrics_text.strip():
+            messagebox.showinfo("Info", "No metrics to copy.")
+            return
+        self.root.clipboard_clear()
+        self.root.clipboard_append(metrics_text)
+        self.root.update()  # Ensures clipboard is updated
+        messagebox.showinfo("Copied", "Metrics copied to clipboard.")
 
 def main() -> None:
     """Entry point for the application."""

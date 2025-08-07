@@ -27,7 +27,7 @@ MedSekhmet is intended for use in medical research and educational settings only
 
 1. Clone this repository:
     ```bash
-    git clone https://github.com/yourusername/medsekhmet.git
+    git clone https://github.com/Halven08/medsekhmet.git
     cd medsekhmet
     ```
 2. Install dependencies:
@@ -47,6 +47,9 @@ You can install them manually with:
 ```bash
 pip install numpy pydicom pillow matplotlib
 ```
+
+> **Note:**
+> PyQt5 is referenced in packaging/build scripts (such as `ImageAnalyzer.spec` and [`build_exe.py`](build_exe.py:1)), and may be required if you plan to package or build standalone executables. However, PyQt5 is **not** a core runtime dependency and is not required for normal usage of MedSekhmet.
 
 ## Usage Instructions
 
